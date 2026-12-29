@@ -113,7 +113,11 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
         children: [
           pw.SizedBox(
             width: labelWidth,
-            child: pw.Text(l, style: style(size: 10)),
+            child: PdfHelpers.buildBidiText(
+              l,
+              style: style(size: 10),
+              textAlign: pw.TextAlign.left,
+            ),
           ),
           pw.Expanded(
             child: PdfHelpers.buildBidiText(
@@ -391,7 +395,11 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
                     forceRtlBase: false,
                   ),
                   pw.SizedBox(height: 3),
-                  pw.Text('السعر لا يشمل الضريبة', style: style(size: 9.5)),
+                  PdfHelpers.buildBidiText(
+                    'السعر لا يشمل الضريبة',
+                    style: style(size: 9.5),
+                    textAlign: pw.TextAlign.center,
+                  ),
                 ],
               ),
             ),
@@ -404,11 +412,17 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
       ],
     );
 
-    pw.Widget footerCell(String icon, String text, {bool rtl = false}) {
+    pw.Widget footerCell(
+      String icon,
+      String text, {
+      bool rtl = false,
+      double size = 9,
+      PdfColor? color,
+    }) {
       final label = pw.Expanded(
         child: PdfHelpers.buildBidiText(
           text,
-          style: style(size: 9, color: PdfHelpers.black),
+          style: style(size: size, color: color ?? PdfHelpers.black),
           textAlign: rtl ? pw.TextAlign.right : pw.TextAlign.left,
           forceRtlBase: rtl,
         ),
@@ -489,9 +503,10 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
                     img('hammerLogo', width: 118),
                     pw.Expanded(
                       child: pw.Center(
-                        child: pw.Text(
+                        child: PdfHelpers.buildBidiText(
                           'التاريخ: ${offer.date.trim()}',
                           style: style(size: 11),
+                          textAlign: pw.TextAlign.center,
                         ),
                       ),
                     ),
@@ -527,9 +542,10 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
                         ),
                       ),
                     ),
-                    child: pw.Text(
+                    child: PdfHelpers.buildBidiText(
                       'عرض سعر رقم ${offer.offerNumber.trim()}',
                       style: style(size: 11.5),
+                      textAlign: pw.TextAlign.center,
                     ),
                   ),
                 ),
@@ -570,7 +586,12 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
                             PriceOffer.footerEmailLinks,
                           ),
                           pw.SizedBox(height: 5),
-                          footerCell('iconPhone', offer.footerPhone.trim()),
+                          footerCell(
+                            'iconPhone',
+                            offer.footerPhone.trim(),
+                            size: 11.5,
+                            color: _red,
+                          ),
                         ],
                       ),
                     ),
