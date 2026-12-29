@@ -42,7 +42,26 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
     return 'عرض سعر';
   }
 
-  /// Loads footer contact defaults from settings for a fresh offer.
+  /// Next offer number: highest numeric offer number among saved
+  /// price offers in history, plus one ('1' when none saved yet).
+  Future<String> nextOfferNumber() async {
+    var maxNumber = 0;
+    final records = await _historyRepository.getDocuments();
+    for (final record in records) {
+      if (record.documentType != AppConstants.priceOfferDocType) continue;
+      final saved = record.decodePriceOffer();
+      final raw = AppValidators.normalizeDigits(
+        (saved?.offerNumber ?? '').trim(),
+      );
+      final match = RegExp(r'(\d+)\s*$').firstMatch(raw);
+      final value = match == null ? null : int.tryParse(match.group(1)!);
+      if (value != null && value > maxNumber) maxNumber = value;
+    }
+    return '${maxNumber + 1}';
+  }
+
+  /// Loads footer contact defaults from settings for a fresh offer and
+  /// prefills the auto-incremented offer number (still editable).
   Future<void> initializeDefaults({bool forceApply = false}) async {
     try {
       final settings = await _settingsRepository.loadSettings();
@@ -50,12 +69,20 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
       final untouched =
           offer.footerPhone == PriceOffer.defaultFooterPhone &&
           offer.footerAddress == PriceOffer.defaultFooterAddress;
-      if (forceApply || untouched) {
+      final nextNumber = offer.offerNumber.trim().isEmpty
+          ? await nextOfferNumber()
+          : offer.offerNumber;
+      if (forceApply || untouched || nextNumber != offer.offerNumber) {
         emit(
           state.copyWith(
             offer: offer.copyWith(
-              footerPhone: settings.priceOfferFooterPhone,
-              footerAddress: settings.priceOfferFooterAddress,
+              footerPhone: (forceApply || untouched)
+                  ? settings.priceOfferFooterPhone
+                  : offer.footerPhone,
+              footerAddress: (forceApply || untouched)
+                  ? settings.priceOfferFooterAddress
+                  : offer.footerAddress,
+              offerNumber: nextNumber,
             ),
             clearSavedState: true,
             errorMessage: null,
@@ -92,6 +119,7 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
     String? unitPrice,
     String? capacityTestPrice,
     String? pipesTestPrice,
+    String? language,
   }) {
     String? spec(String? value) =>
         value != null ? AppValidators.normalizeDigits(value) : null;
@@ -126,7 +154,10 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
       pipesTestPrice: pipesTestPrice != null
           ? AppValidators.normalizeDigits(pipesTestPrice)
           : null,
+      language: language,
     );
+    final languageChanged =
+        language != null && language != state.offer.language;
     final specsChanged =
         capacityGpm != null ||
         pressureBar != null ||
@@ -161,7 +192,7 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
         subjectSpecsChanged = true;
       }
     }
-    if ((specsChanged || subjectSpecsChanged || brandChanged) &&
+    if ((specsChanged || subjectSpecsChanged || brandChanged || languageChanged) &&
         _specsAreValid(offer) &&
         offer.brand.trim().isNotEmpty &&
         offer.countryOfOrigin.trim().isNotEmpty) {
@@ -184,8 +215,16 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
           brandArabic: offer.brandArabic,
           countryOfOrigin: offer.countryOfOrigin,
           countryOfOriginArabic: offer.countryOfOriginArabic,
+          language: offer.language,
         ),
-        subject: specsChanged
+        subject: languageChanged &&
+                PriceOffer.isGeneratedSubject(offer.subject)
+            ? PriceOffer.generatedSubject(
+                capacityGpm: offer.capacityGpm,
+                pressureBar: offer.pressureBar,
+                language: offer.language,
+              )
+            : specsChanged
             ? PriceOffer.replaceSubjectSpecs(
                 offer.subject,
                 capacityGpm: offer.capacityGpm,

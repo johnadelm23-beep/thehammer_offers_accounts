@@ -71,6 +71,7 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
   @override
   Future<Uint8List> generatePdf(PriceOffer offer) async {
     final fonts = _injectedFonts ?? await PdfHelpers.loadArialFonts();
+    final en = offer.isEnglish;
     final images = await _loadImages();
 
     final doc = pw.Document(
@@ -108,7 +109,7 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
       String label2,
       String value2,
     ) {
-      pw.Widget cell(String l, String v, double labelWidth) => pw.Row(
+      pw.Widget cellEn(String l, String v, double labelWidth) => pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.SizedBox(
@@ -117,6 +118,7 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
               l,
               style: style(size: 10),
               textAlign: pw.TextAlign.left,
+              forceRtlBase: false,
             ),
           ),
           pw.Expanded(
@@ -129,15 +131,33 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
           ),
         ],
       );
+      // Arabic: label pinned to the right edge of its column, value
+      // immediately to its left, right-aligned next to the label.
+      // One RTL text run per field: label, colon and value stay
+      // together right-aligned, value immediately after the colon.
+      pw.Widget cellAr(String l, String v) => PdfHelpers.buildBidiText(
+        v.trim().isEmpty ? l : '$l $v',
+        style: style(size: 10),
+        textAlign: pw.TextAlign.right,
+      );
       return pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 3),
-        child: pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Expanded(flex: 6747, child: cell(label, value, 72)),
-            pw.Expanded(flex: 3572, child: cell(label2, value2, 88)),
-          ],
-        ),
+        padding: const pw.EdgeInsets.only(bottom: 4),
+        child: en
+            ? pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(flex: 6747, child: cellEn(label, value, 72)),
+                  pw.Expanded(flex: 3572, child: cellEn(label2, value2, 52)),
+                ],
+              )
+            : pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(flex: 4300, child: cellAr(label2, value2)),
+                  pw.SizedBox(width: 18),
+                  pw.Expanded(flex: 6000, child: cellAr(label, value)),
+                ],
+              ),
       );
     }
 
@@ -151,7 +171,21 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
         final isArabic = PdfHelpers.containsArabic(line);
-        if (i == 0) {
+        if (i == 0 && isArabic) {
+          children.add(
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 3),
+              child: PdfHelpers.buildBidiText(
+                line,
+                style: style(size: 9.5, color: _red).copyWith(
+                  decoration: pw.TextDecoration.underline,
+                  decorationColor: _red,
+                ),
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
+          );
+        } else if (i == 0) {
           children.add(
             PdfHelpers.buildBidiText(
               line,
@@ -249,12 +283,12 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
         pw.TableRow(
           children:
               [
-                    centered('بند'),
-                    centered('الوصف'),
-                    centered('الوحدة'),
-                    centered('الكمية'),
-                    centered('سعر الوحدة\nجنيه'),
-                    centered('الإجمالي\nجنيه'),
+                    centered(en ? 'Item' : 'بند'),
+                    centered(en ? 'Description' : 'الوصف'),
+                    centered(en ? 'Unit' : 'الوحدة'),
+                    centered(en ? 'Qty' : 'الكمية'),
+                    centered(en ? 'Unit Price\nEGP' : 'سعر الوحدة\nجنيه'),
+                    centered(en ? 'Total\nEGP' : 'الإجمالي\nجنيه'),
                   ]
                   .map(
                     (w) => pw.Padding(
@@ -276,7 +310,7 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
             ),
             pw.Padding(
               padding: const pw.EdgeInsets.all(4),
-              child: centered(offer.unit.trim()),
+              child: centered(!en && offer.unit.trim() == 'Set' ? 'طقم' : offer.unit.trim()),
             ),
             pw.Padding(
               padding: const pw.EdgeInsets.all(4),
@@ -302,9 +336,10 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
               pw.Padding(
                 padding: const pw.EdgeInsets.all(5),
                 child: PdfHelpers.buildBidiText(
-                  'سعر اختبار قدرات',
+                  en ? 'Capacity test price' : 'سعر اختبار قدرات',
                   style: style(size: 9.5),
-                  textAlign: pw.TextAlign.right,
+                  textAlign: en ? pw.TextAlign.left : pw.TextAlign.right,
+                  forceRtlBase: !en,
                 ),
               ),
               pw.SizedBox(),
@@ -326,9 +361,10 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
               pw.Padding(
                 padding: const pw.EdgeInsets.all(5),
                 child: PdfHelpers.buildBidiText(
-                  'سعر اختبار مواسير',
+                  en ? 'Pipes test price' : 'سعر اختبار مواسير',
                   style: style(size: 9.5),
-                  textAlign: pw.TextAlign.right,
+                  textAlign: en ? pw.TextAlign.left : pw.TextAlign.right,
+                  forceRtlBase: !en,
                 ),
               ),
               pw.SizedBox(),
@@ -389,16 +425,19 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
               child: pw.Column(
                 children: [
                   PdfHelpers.buildBidiText(
-                    'إجمالي السعر ( ${offer.subtotalInWords} )',
+                    en
+                        ? 'Total Price ( ${offer.subtotalInWordsEnglish} )'
+                        : 'إجمالي السعر ( ${offer.subtotalInWords} )',
                     style: style(size: 9.5),
                     textAlign: pw.TextAlign.center,
-                    forceRtlBase: false,
+                    forceRtlBase: !en,
                   ),
                   pw.SizedBox(height: 3),
                   PdfHelpers.buildBidiText(
-                    'السعر لا يشمل الضريبة',
+                    en ? 'EXCLUDE TAX' : 'السعر لا يشمل الضريبة',
                     style: style(size: 9.5),
                     textAlign: pw.TextAlign.center,
+                    forceRtlBase: !en,
                   ),
                 ],
               ),
@@ -504,7 +543,7 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
                     pw.Expanded(
                       child: pw.Center(
                         child: PdfHelpers.buildBidiText(
-                          'التاريخ: ${offer.date.trim()}',
+                          en ? 'Date: ${offer.date.trim()}' : 'التاريخ: ${offer.date.trim()}',
                           style: style(size: 11),
                           textAlign: pw.TextAlign.center,
                         ),
@@ -543,7 +582,7 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
                       ),
                     ),
                     child: PdfHelpers.buildBidiText(
-                      'عرض سعر رقم ${offer.offerNumber.trim()}',
+                      en ? 'Price Offer No. ${offer.offerNumber.trim()}' : 'عرض سعر رقم ${offer.offerNumber.trim()}',
                       style: style(size: 11.5),
                       textAlign: pw.TextAlign.center,
                     ),
@@ -551,21 +590,21 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
                 ),
                 pw.SizedBox(height: 12),
                 fieldRow(
-                  'المشروع:',
+                  en ? 'Project:' : 'المشروع:',
                   offer.project.trim(),
-                  'الهاتف:',
+                  en ? 'Phone:' : 'الهاتف:',
                   offer.tel.trim(),
                 ),
                 fieldRow(
-                  'الموضوع:',
+                  en ? 'Subject:' : 'الموضوع:',
                   offer.subject.trim(),
-                  'البريد الإلكتروني:',
+                  en ? 'Email:' : 'البريد الإلكتروني:',
                   offer.email.trim(),
                 ),
                 fieldRow(
-                  'عناية:',
+                  en ? 'Attention:' : 'عناية:',
                   offer.attn.trim(),
-                  'مراجعة:',
+                  en ? 'Revision:' : 'مراجعة:',
                   offer.rev.trim(),
                 ),
                 pw.SizedBox(height: 10),

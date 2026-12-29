@@ -139,4 +139,41 @@ class AmountInWords {
     final sign = fixed.startsWith('-') ? '-' : '';
     return parts.length > 1 ? '$sign$buf.${parts[1]}' : '$sign$buf';
   }
+  static const _enOnes = ['','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+  static const _enTens = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+  static String _enUnder1000(int n) {
+    final parts = <String>[];
+    if (n >= 100) { parts.add('${_enOnes[n ~/ 100]} hundred'); n %= 100; }
+    if (n >= 20) { parts.add(_enTens[n ~/ 10] + (n % 10 > 0 ? '-${_enOnes[n % 10]}' : '')); }
+    else if (n > 0) { parts.add(_enOnes[n]); }
+    return parts.join(' ');
+  }
+  static String integerToEnglish(int n) {
+    if (n == 0) return 'zero';
+    if (n < 0) return 'minus ${integerToEnglish(-n)}';
+    final parts = <String>[];
+    for (final (div, name) in [(1000000000,'billion'),(1000000,'million'),(1000,'thousand')]) {
+      if (n >= div) { parts.add('${_enUnder1000(n ~/ div)} $name'); n %= div; }
+    }
+    if (n > 0) parts.add(_enUnder1000(n));
+    return parts.join(' ');
+  }
+  static String egpInWordsEnglish(double amount) {
+    final rounded = (amount * 100).round();
+    final pounds = rounded ~/ 100;
+    final piasters = rounded % 100;
+    final buf = StringBuffer('Only ');
+    if (pounds == 0 && piasters == 0) {
+      buf.write('zero Egyptian pounds');
+    } else {
+      if (pounds > 0) buf.write('${integerToEnglish(pounds)} Egyptian pound${pounds == 1 ? '' : 's'}');
+      if (piasters > 0) {
+        if (pounds > 0) buf.write(' and ');
+        buf.write('${integerToEnglish(piasters)} piaster${piasters == 1 ? '' : 's'}');
+      }
+    }
+    buf.write(' only');
+    final text = buf.toString();
+    return text[0].toUpperCase() + text.substring(1);
+  }
 }

@@ -146,7 +146,9 @@ void main() {
       expect(offer.subject, PriceOffer.defaultSubject);
       expect(offer.unit, 'Set');
       expect(offer.qty, '1');
-      expect(offer.itemDescription, contains('250 GPM @ 8 BAR'));
+      expect(offer.language, 'ar');
+      expect(offer.itemDescription, contains('250 جالون/دقيقة'));
+      expect(offer.itemDescription, isNot(contains('Main Electric Pump')));
       expect(offer.footerPhone, PriceOffer.defaultFooterPhone);
     });
   });
@@ -176,6 +178,14 @@ void main() {
     });
 
     test('specs substituted in every English and Arabic place', () {
+      final descEn = PriceOffer.generatedItemDescription(
+        capacityGpm: '500',
+        pressureBar: '10',
+        electricMotorHp: '75',
+        dieselEngineHp: '110',
+        jockeyPumpHp: '5',
+        language: 'en',
+      );
       final desc = PriceOffer.generatedItemDescription(
         capacityGpm: '500',
         pressureBar: '10',
@@ -183,9 +193,11 @@ void main() {
         dieselEngineHp: '110',
         jockeyPumpHp: '5',
       );
-      expect(desc, contains('FIRE PUMP SET — 500 GPM @ 10 BAR'));
+      expect(descEn, isNot(contains('طلمبة')));
+      expect(desc, isNot(contains('Main Electric Pump')));
+      expect(descEn, contains('FIRE PUMP SET — 500 GPM @ 10 BAR'));
       expect(
-        desc,
+        descEn,
         contains(
           'Main Electric Pump: THE HAMMER Centrifugal Fire Pump (Italy), '
           '500 GPM @ 10 Bar, coupled with THE HAMMER Electric Motor '
@@ -193,7 +205,7 @@ void main() {
         ),
       );
       expect(
-        desc,
+        descEn,
         contains(
           'Standby Diesel Pump: THE HAMMER Centrifugal Fire Pump (Italy), '
           '500 GPM @ 10 Bar, coupled with THE HAMMER Diesel Engine '
@@ -201,7 +213,7 @@ void main() {
         ),
       );
       expect(
-        desc,
+        descEn,
         contains('Jockey Pump: Vertical Multistage Jockey Pump (Italy), 5 HP.'),
       );
       expect(desc, contains('قدرة 500 جالون/دقيقة عند ضغط 10 بار'));
@@ -209,7 +221,7 @@ void main() {
       expect(desc, contains('محرك كهرباء إيطالي THE HAMMER قدرة 75 حصان'));
       expect(desc, contains('طلمبة جوكي تعويضية رأسية إيطالي قدرة 5 حصان'));
       expect(desc, isNot(contains('250')));
-      expect(desc, isNot(contains('58')));
+      expect(descEn, isNot(contains('58')));
       // Fixed template lines stay untouched.
       expect(desc, contains('هيدرات السحب والطرد من المواسير السيملس جدول 40'));
     });
@@ -219,8 +231,16 @@ void main() {
       expect(PriceOffer.formatSpecValue('8.50'), '8.5');
       expect(PriceOffer.formatSpecValue('٥٠٠'), '500');
       expect(
-        PriceOffer.generatedSubject(capacityGpm: '500', pressureBar: '10.0'),
+        PriceOffer.generatedSubject(
+          capacityGpm: '500',
+          pressureBar: '10.0',
+          language: 'en',
+        ),
         'SUPPLY FIRE FIGHTING PUMP SET 500 GPM @ 10 BAR',
+      );
+      expect(
+        PriceOffer.generatedSubject(capacityGpm: '500', pressureBar: '10'),
+        'توريد مجموعة طلمبات إطفاء حريق 500 جالون/دقيقة عند ضغط 10 بار',
       );
     });
 
@@ -297,7 +317,7 @@ void main() {
           capacityGpm: '1000',
           pressureBar: '10',
         ),
-        'SUPPLY FIRE FIGHTING PUMP SET 1000 GPM @ 10 BAR',
+        'توريد مجموعة طلمبات إطفاء حريق 1000 جالون/دقيقة عند ضغط 10 بار',
       );
       expect(
         PriceOffer.replaceSubjectSpecs(
@@ -339,9 +359,12 @@ void main() {
       expect(cubit.state.offer.capacityGpm, '500');
       expect(
         cubit.state.offer.subject,
-        'SUPPLY FIRE FIGHTING PUMP SET 500 GPM @ 8 BAR',
+        'توريد مجموعة طلمبات إطفاء حريق 500 جالون/دقيقة عند ضغط 8 بار',
       );
-      expect(cubit.state.offer.itemDescription, contains('500 GPM @ 8 BAR'));
+      expect(
+        cubit.state.offer.itemDescription,
+        contains('قدرة 500 جالون/دقيقة عند ضغط 8 بار'),
+      );
       expect(
         cubit.state.offer.itemDescription,
         contains('قدرة 500 جالون/دقيقة'),
@@ -349,9 +372,9 @@ void main() {
       cubit.updateOffer(pressureBar: '10', electricMotorHp: '75');
       expect(
         cubit.state.offer.subject,
-        'SUPPLY FIRE FIGHTING PUMP SET 500 GPM @ 10 BAR',
+        'توريد مجموعة طلمبات إطفاء حريق 500 جالون/دقيقة عند ضغط 10 بار',
       );
-      expect(cubit.state.offer.itemDescription, contains('75 HP'));
+      expect(cubit.state.offer.itemDescription, contains('قدرة 75 حصان'));
       expect(cubit.state.offer.itemDescription, contains('قدرة 75 حصان'));
       cubit.close();
     });
@@ -371,7 +394,6 @@ void main() {
       // Next spec change regenerates the description, but the manually
       // edited subject no longer matches the pattern and is preserved.
       cubit.updateOffer(dieselEngineHp: '110');
-      expect(cubit.state.offer.itemDescription, contains('110 HP'));
       expect(cubit.state.offer.itemDescription, contains('قدرة 110 حصان'));
       expect(cubit.state.offer.subject, 'موضوع يدوي');
       cubit.close();
@@ -395,12 +417,12 @@ void main() {
       expect(offer.electricMotorHp, '40');
       expect(offer.dieselEngineHp, '58');
       expect(offer.jockeyPumpHp, '3');
-      expect(offer.itemDescription, contains('1000 GPM @ 10 BAR'));
+      expect(offer.itemDescription, isNot(contains('1000 GPM')));
       expect(
         offer.itemDescription,
         contains('قدرة 1000 جالون/دقيقة عند ضغط 10 بار'),
       );
-      expect(offer.itemDescription, contains('40 HP'));
+      expect(offer.itemDescription, contains('قدرة 40 حصان'));
       // Subject kept exactly as typed (no feedback loop / rewrite).
       expect(offer.subject, 'SUPPLY FIRE FIGHTING PUMP SET 1000 GPM @ 10 BAR');
 
@@ -410,14 +432,14 @@ void main() {
       expect(offer.capacityGpm, '1000');
       expect(offer.pressureBar, '12');
       expect(offer.subject, '1000 GPM and 12 bar');
-      expect(offer.itemDescription, contains('1000 GPM @ 12 BAR'));
+      expect(offer.itemDescription, contains('قدرة 1000 جالون/دقيقة عند ضغط 12 بار'));
 
       // Arabic-Indic digits in the subject sync too.
       cubit.updateOffer(subject: '٧٥٠GPM@٩Bar');
       offer = cubit.state.offer;
       expect(offer.capacityGpm, '750');
       expect(offer.pressureBar, '9');
-      expect(offer.itemDescription, contains('750 GPM @ 9 BAR'));
+      expect(offer.itemDescription, contains('قدرة 750 جالون/دقيقة عند ضغط 9 بار'));
       cubit.close();
     });
 
@@ -448,10 +470,10 @@ void main() {
       cubit.updateOffer(subject: '1000 GPM and 10 bar');
       cubit.updateOffer(capacityGpm: '500');
       expect(cubit.state.offer.subject, '500 GPM and 10 bar');
-      expect(cubit.state.offer.itemDescription, contains('500 GPM @ 10 BAR'));
+      expect(cubit.state.offer.itemDescription, contains('قدرة 500 جالون/دقيقة عند ضغط 10 بار'));
       cubit.updateOffer(electricMotorHp: '75');
       expect(cubit.state.offer.subject, '500 GPM and 10 bar');
-      expect(cubit.state.offer.itemDescription, contains('75 HP'));
+      expect(cubit.state.offer.itemDescription, contains('قدرة 75 حصان'));
       cubit.close();
     });
 
@@ -516,6 +538,18 @@ void main() {
 
   group('PriceOffer brand/country and extra item', () {
     test('Fire Shield (Chinese) preset regenerates every brand/country line', () {
+      final descEn = PriceOffer.generatedItemDescription(
+        capacityGpm: '250',
+        pressureBar: '8',
+        electricMotorHp: '40',
+        dieselEngineHp: '58',
+        jockeyPumpHp: '3',
+        language: 'en',
+        brand: 'Fire Shield',
+        brandArabic: 'Fire Shield',
+        countryOfOrigin: 'China',
+        countryOfOriginArabic: 'صيني',
+      );
       final desc = PriceOffer.generatedItemDescription(
         capacityGpm: '250',
         pressureBar: '8',
@@ -527,17 +561,17 @@ void main() {
         countryOfOrigin: 'China',
         countryOfOriginArabic: 'صيني',
       );
-      expect(desc, contains('SUPPLY Fire Shield FIRE PUMP SET'));
-      expect(desc, contains('Fire Shield Centrifugal Fire Pump (China)'));
-      expect(desc, contains('Fire Shield Electric Motor (China)'));
-      expect(desc, contains('Fire Shield Diesel Engine (China)'));
-      expect(desc, contains('Jockey Pump (China)'));
+      expect(descEn, contains('SUPPLY Fire Shield FIRE PUMP SET'));
+      expect(descEn, contains('Fire Shield Centrifugal Fire Pump (China)'));
+      expect(descEn, contains('Fire Shield Electric Motor (China)'));
+      expect(descEn, contains('Fire Shield Diesel Engine (China)'));
+      expect(descEn, contains('Jockey Pump (China)'));
       expect(desc, contains('ماركة Fire Shield صيني'));
       expect(desc, contains('محرك ديزل صيني Fire Shield'));
       expect(desc, contains('محرك كهرباء صيني Fire Shield'));
       expect(desc, contains('رأسية صيني'));
       expect(desc, isNot(contains('THE HAMMER')));
-      expect(desc, isNot(contains('Italy')));
+      expect(descEn, isNot(contains('Italy')));
       expect(desc, isNot(contains('إيطالي')));
     });
 
@@ -561,7 +595,7 @@ void main() {
       // A later spec change must not revert to THE HAMMER / Italy.
       cubit.updateOffer(capacityGpm: '500');
       expect(cubit.state.offer.itemDescription, contains('Fire Shield'));
-      expect(cubit.state.offer.itemDescription, contains('500 GPM'));
+      expect(cubit.state.offer.itemDescription, contains('500 جالون/دقيقة'));
       expect(cubit.state.offer.itemDescription, isNot(contains('THE HAMMER')));
       // And back to the default preset.
       final hammer = PriceOffer.brandPresets[0];
@@ -609,6 +643,124 @@ void main() {
       expect(String.fromCharCodes(without.take(4)), '%PDF');
       expect(String.fromCharCodes(withExtra.take(4)), '%PDF');
       expect(withExtra.length, greaterThan(without.length));
+    });
+  });
+
+  group('PriceOffer language', () {
+    test('language persists; old payload defaults Arabic', () {
+      final offer = _sample().copyWith(language: 'en');
+      final decoded = PriceOffer.fromJson(
+        jsonDecode(jsonEncode(offer.toJson())) as Map<String, dynamic>,
+      );
+      expect(decoded.language, 'en');
+      expect(decoded, offer);
+      final old = PriceOffer.fromJson(_sample().toJson()..remove('language'));
+      expect(old.language, 'ar');
+    });
+
+    test('cubit language switch regenerates subject and description', () {
+      final cubit = PriceOfferFormCubit(
+        pdfGenerator: _FakeGenerator(),
+        settingsRepository: _InMemorySettingsRepo(),
+        historyRepository: _InMemoryHistoryRepo(),
+        fileService: PdfFileService(),
+        initialOffer: PriceOffer(id: 'x'),
+      );
+      cubit.updateOffer(language: 'en');
+      expect(cubit.state.offer.subject, PriceOffer.defaultSubjectEnglish);
+      expect(
+        cubit.state.offer.itemDescription,
+        PriceOffer.defaultItemDescriptionEnglish,
+      );
+      cubit.updateOffer(language: 'ar');
+      expect(cubit.state.offer.subject, PriceOffer.defaultSubject);
+      expect(
+        cubit.state.offer.itemDescription,
+        PriceOffer.defaultItemDescription,
+      );
+      cubit.close();
+    });
+
+    test('English amount in words', () {
+      expect(
+        AmountInWords.egpInWordsEnglish(3000),
+        'Only three thousand Egyptian pounds only',
+      );
+      expect(
+        AmountInWords.egpInWordsEnglish(1250.5),
+        contains('one thousand two hundred fifty'),
+      );
+    });
+
+    test('PDF generates in both languages', () async {
+      for (final lang in ['ar', 'en']) {
+        final bytes = await PriceOfferPdfGenerator().generatePdf(
+          _sample().copyWith(
+            language: lang,
+            subject: lang == 'en'
+                ? PriceOffer.defaultSubjectEnglish
+                : PriceOffer.defaultSubject,
+            itemDescription: PriceOffer.generatedItemDescription(
+              capacityGpm: '250',
+              pressureBar: '8',
+              electricMotorHp: '40',
+              dieselEngineHp: '58',
+              jockeyPumpHp: '3',
+              language: lang,
+            ),
+          ),
+        );
+        expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+        expect(bytes.length, greaterThan(10000));
+      }
+    });
+  });
+
+  group('PriceOffer auto-increment number', () {
+    test('new offer prefills last saved number + 1', () async {
+      final history = _InMemoryHistoryRepo();
+      for (final number in ['131', '133', '132']) {
+        final saved = _sample().copyWith(id: 'saved-$number', offerNumber: number);
+        await history.saveDocument(
+          DocumentRecord(
+            id: saved.id,
+            documentType: AppConstants.priceOfferDocType,
+            projectName: saved.project,
+            ownerName: '',
+            requestingEntity: '',
+            createdAt: DateTime(2026, 12, 29),
+            pdfPath: '',
+            payloadJson: jsonEncode(saved.toJson()),
+          ),
+        );
+      }
+      final cubit = PriceOfferFormCubit(
+        pdfGenerator: _FakeGenerator(),
+        settingsRepository: _InMemorySettingsRepo(),
+        historyRepository: history,
+        fileService: PdfFileService(),
+        initialOffer: PriceOffer(id: 'x'),
+      );
+      expect(await cubit.nextOfferNumber(), '134');
+      await cubit.initializeDefaults();
+      expect(cubit.state.offer.offerNumber, '134');
+      // Still editable afterwards.
+      cubit.updateOffer(offerNumber: '200');
+      expect(cubit.state.offer.offerNumber, '200');
+      cubit.close();
+    });
+
+    test('first offer starts at 1', () async {
+      final cubit = PriceOfferFormCubit(
+        pdfGenerator: _FakeGenerator(),
+        settingsRepository: _InMemorySettingsRepo(),
+        historyRepository: _InMemoryHistoryRepo(),
+        fileService: PdfFileService(),
+        initialOffer: PriceOffer(id: 'x'),
+      );
+      await cubit.initializeDefaults();
+      expect(cubit.state.offer.offerNumber, '1');
+      cubit.close();
     });
   });
 }

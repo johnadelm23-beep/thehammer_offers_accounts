@@ -35,6 +35,7 @@ class PriceOffer extends Equatable {
     this.pipesTestPrice = '',
     this.footerPhone = defaultFooterPhone,
     this.footerAddress = defaultFooterAddress,
+    this.language = defaultLanguage,
     DateTime? createdAt,
   }) : date = date ?? _today(),
        createdAt = createdAt ?? DateTime.now();
@@ -45,7 +46,10 @@ class PriceOffer extends Equatable {
     return '${two(now.day)} / ${two(now.month)} / ${now.year}';
   }
 
+  static const String defaultLanguage = 'ar';
   static const String defaultSubject =
+      'توريد مجموعة طلمبات إطفاء حريق 250 جالون/دقيقة عند ضغط 8 بار';
+  static const String defaultSubjectEnglish =
       'SUPPLY FIRE FIGHTING PUMP SET 250 GPM @ 8 BAR';
   static const String defaultCapacityGpm = '250';
   static const String defaultPressureBar = '8';
@@ -89,14 +93,9 @@ class PriceOffer extends Equatable {
     ('www.ietfsystem.com', 'https://www.ietfsystem.com'),
   ];
 
-  /// Default single-item description, verbatim from the Word template
-  /// (English block first, then the Arabic block). Fully editable.
+  /// Default single-item description (Arabic block), verbatim from the
+  /// Word template. Fully editable.
   static const String defaultItemDescription =
-      'SUPPLY THE HAMMER FIRE PUMP SET — 250 GPM @ 8 BAR\n'
-      '• Main Electric Pump: THE HAMMER Centrifugal Fire Pump (Italy), 250 GPM @ 8 Bar, coupled with THE HAMMER Electric Motor (Italy), 40 HP, Non-UL.\n'
-      '• Standby Diesel Pump: THE HAMMER Centrifugal Fire Pump (Italy), 250 GPM @ 8 Bar, coupled with THE HAMMER Diesel Engine (Italy), 58 HP, Non-UL, complete with Fuel Tank & Batteries.\n'
-      '• Jockey Pump: Vertical Multistage Jockey Pump (Italy), 3 HP.\n'
-      '• Control Panels: Dedicated Automatic Control & Protection Panel for each pump (Electric, Diesel & Jockey).\n'
       'توريد مجموعة طلمبات إطفاء حريق كاملة قدرة 250 جالون/دقيقة عند ضغط 8 بار — شاملة الآتي:\n'
       '• طلمبة حريق ديزل احتياطية ماركة THE HAMMER إيطالي مزودة بمحرك ديزل إيطالي THE HAMMER قدرة 58 حصان + تانك سولار وبطاريات.\n'
       '• طلمبة حريق كهرباء رئيسية ماركة THE HAMMER إيطالي مزودة بمحرك كهرباء إيطالي THE HAMMER قدرة 40 حصان.\n'
@@ -107,6 +106,14 @@ class PriceOffer extends Equatable {
       '• محبس بوابة + محبس عدم رجوع لخط طلمبة الجوكي.\n'
       '• بريشر سويتش + عداد ضغط + شاسيه حديد مجمع للوحدات.\n'
       '• الغرفة شاملة جميع الإكسسوارات (تيهات، كيعان، فلانشات، وصلات ومواسير جدول 40) ومجمعة وجاهزة على التشغيل.';
+
+  /// English counterpart of [defaultItemDescription].
+  static const String defaultItemDescriptionEnglish =
+      'SUPPLY THE HAMMER FIRE PUMP SET — 250 GPM @ 8 BAR\n'
+      '• Main Electric Pump: THE HAMMER Centrifugal Fire Pump (Italy), 250 GPM @ 8 Bar, coupled with THE HAMMER Electric Motor (Italy), 40 HP, Non-UL.\n'
+      '• Standby Diesel Pump: THE HAMMER Centrifugal Fire Pump (Italy), 250 GPM @ 8 Bar, coupled with THE HAMMER Diesel Engine (Italy), 58 HP, Non-UL, complete with Fuel Tank & Batteries.\n'
+      '• Jockey Pump: Vertical Multistage Jockey Pump (Italy), 3 HP.\n'
+      '• Control Panels: Dedicated Automatic Control & Protection Panel for each pump (Electric, Diesel & Jockey).';
 
   /// Canonical display form for a spec value: Arabic-Indic digits become
   /// ASCII, and a trailing `.0` is dropped (8.0 -> 8) while real decimals
@@ -129,12 +136,17 @@ class PriceOffer extends Equatable {
   static String generatedSubject({
     required String capacityGpm,
     required String pressureBar,
+    String language = defaultLanguage,
   }) =>
-      'SUPPLY FIRE FIGHTING PUMP SET ${formatSpecValue(capacityGpm)} GPM @ '
-      '${formatSpecValue(pressureBar)} BAR';
+      language == 'en'
+          ? 'SUPPLY FIRE FIGHTING PUMP SET ${formatSpecValue(capacityGpm)} GPM @ '
+              '${formatSpecValue(pressureBar)} BAR'
+          : 'توريد مجموعة طلمبات إطفاء حريق ${formatSpecValue(capacityGpm)} '
+              'جالون/دقيقة عند ضغط ${formatSpecValue(pressureBar)} بار';
 
   static final RegExp _generatedSubjectPattern = RegExp(
-    r'^SUPPLY FIRE FIGHTING PUMP SET \S+ GPM @ \S+ BAR$',
+    r'^(SUPPLY FIRE FIGHTING PUMP SET \S+ GPM @ \S+ BAR|'
+    r'توريد مجموعة طلمبات إطفاء حريق \S+ جالون/دقيقة عند ضغط \S+ بار)$',
   );
 
   /// True while the subject still follows the auto-generated pattern, so a
@@ -152,6 +164,10 @@ class PriceOffer extends Equatable {
     caseSensitive: false,
   );
 
+  static final RegExp _arabicSubjectSpecsPattern = RegExp(
+    r'(\d+(?:\.\d+)?)(\s*جالون/دقيقة[^0-9]{0,20}?)(\d+(?:\.\d+)?)(\s*بار)',
+  );
+
   /// Parses capacity (GPM) and pressure (Bar) out of a manually edited
   /// subject so the spec fields and the generated description can follow
   /// it. Accepts Arabic-Indic digits and decimals. Returns null when the
@@ -163,7 +179,8 @@ class PriceOffer extends Equatable {
     final normalized = AppValidators.normalizeDigits(
       subject,
     ).replaceAll('٫', '.');
-    final match = _subjectSpecsPattern.firstMatch(normalized);
+    var match = _subjectSpecsPattern.firstMatch(normalized);
+    match ??= _arabicSubjectSpecsPattern.firstMatch(normalized);
     if (match == null) return null;
     final capacity = double.tryParse(match.group(1)!);
     final pressure = double.tryParse(match.group(3)!);
@@ -187,9 +204,12 @@ class PriceOffer extends Equatable {
     final normalized = AppValidators.normalizeDigits(
       subject,
     ).replaceAll('٫', '.');
-    if (!_subjectSpecsPattern.hasMatch(normalized)) return subject;
+    final pattern = _subjectSpecsPattern.hasMatch(normalized)
+        ? _subjectSpecsPattern
+        : _arabicSubjectSpecsPattern;
+    if (!pattern.hasMatch(normalized)) return subject;
     return normalized.replaceFirstMapped(
-      _subjectSpecsPattern,
+      pattern,
       (m) =>
           '${formatSpecValue(capacityGpm)}${m.group(2)}'
           '${formatSpecValue(pressureBar)}${m.group(4)}',
@@ -209,6 +229,7 @@ class PriceOffer extends Equatable {
     String brandArabic = defaultBrandArabic,
     String countryOfOrigin = defaultCountryOfOrigin,
     String countryOfOriginArabic = defaultCountryOfOriginArabic,
+    String language = defaultLanguage,
   }) {
     final gpm = formatSpecValue(capacityGpm);
     final bar = formatSpecValue(pressureBar);
@@ -225,12 +246,14 @@ class PriceOffer extends Equatable {
     final countryArText = countryOfOriginArabic.trim().isEmpty
         ? countryText
         : countryOfOriginArabic.trim();
-    return 'SUPPLY $brandText FIRE PUMP SET — $gpm GPM @ $bar BAR\n'
-        '• Main Electric Pump: $brandText Centrifugal Fire Pump ($countryText), $gpm GPM @ $bar Bar, coupled with $brandText Electric Motor ($countryText), $electric HP, Non-UL.\n'
-        '• Standby Diesel Pump: $brandText Centrifugal Fire Pump ($countryText), $gpm GPM @ $bar Bar, coupled with $brandText Diesel Engine ($countryText), $diesel HP, Non-UL, complete with Fuel Tank & Batteries.\n'
-        '• Jockey Pump: Vertical Multistage Jockey Pump ($countryText), $jockey HP.\n'
-        '• Control Panels: Dedicated Automatic Control & Protection Panel for each pump (Electric, Diesel & Jockey).\n'
-        'توريد مجموعة طلمبات إطفاء حريق كاملة قدرة $gpm جالون/دقيقة عند ضغط $bar بار — شاملة الآتي:\n'
+    if (language == 'en') {
+      return 'SUPPLY $brandText FIRE PUMP SET — $gpm GPM @ $bar BAR\n'
+          '• Main Electric Pump: $brandText Centrifugal Fire Pump ($countryText), $gpm GPM @ $bar Bar, coupled with $brandText Electric Motor ($countryText), $electric HP, Non-UL.\n'
+          '• Standby Diesel Pump: $brandText Centrifugal Fire Pump ($countryText), $gpm GPM @ $bar Bar, coupled with $brandText Diesel Engine ($countryText), $diesel HP, Non-UL, complete with Fuel Tank & Batteries.\n'
+          '• Jockey Pump: Vertical Multistage Jockey Pump ($countryText), $jockey HP.\n'
+          '• Control Panels: Dedicated Automatic Control & Protection Panel for each pump (Electric, Diesel & Jockey).';
+    }
+    return 'توريد مجموعة طلمبات إطفاء حريق كاملة قدرة $gpm جالون/دقيقة عند ضغط $bar بار — شاملة الآتي:\n'
         '• طلمبة حريق ديزل احتياطية ماركة $brandArText $countryArText مزودة بمحرك ديزل $countryArText $brandArText قدرة $diesel حصان + تانك سولار وبطاريات.\n'
         '• طلمبة حريق كهرباء رئيسية ماركة $brandArText $countryArText مزودة بمحرك كهرباء $countryArText $brandArText قدرة $electric حصان.\n'
         '• طلمبة جوكي تعويضية رأسية $countryArText قدرة $jockey حصان.\n'
@@ -272,7 +295,13 @@ class PriceOffer extends Equatable {
   final String pipesTestPrice;
   final String footerPhone;
   final String footerAddress;
+
+  /// Offer language: 'ar' (default) or 'en'.
+  final String language;
   final DateTime createdAt;
+
+  bool get isEnglish => language == 'en';
+  bool get isArabic => !isEnglish;
 
   double get qtyValue =>
       double.tryParse(AppValidators.normalizeDigits(qty.trim())) ?? 0;
@@ -304,6 +333,8 @@ class PriceOffer extends Equatable {
   String get formattedTotal => AmountInWords.formatMoney(totalPrice);
   String get formattedSubtotal => formattedTotal;
   String get subtotalInWords => AmountInWords.egpInWords(subtotal);
+  String get subtotalInWordsEnglish =>
+      AmountInWords.egpInWordsEnglish(subtotal);
 
   PriceOffer copyWith({
     String? id,
@@ -333,6 +364,7 @@ class PriceOffer extends Equatable {
     String? pipesTestPrice,
     String? footerPhone,
     String? footerAddress,
+    String? language,
     DateTime? createdAt,
   }) {
     return PriceOffer(
@@ -364,6 +396,7 @@ class PriceOffer extends Equatable {
       pipesTestPrice: pipesTestPrice ?? this.pipesTestPrice,
       footerPhone: footerPhone ?? this.footerPhone,
       footerAddress: footerAddress ?? this.footerAddress,
+      language: language ?? this.language,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -396,6 +429,7 @@ class PriceOffer extends Equatable {
     'pipesTestPrice': pipesTestPrice,
     'footerPhone': footerPhone,
     'footerAddress': footerAddress,
+    'language': language,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -443,6 +477,7 @@ class PriceOffer extends Equatable {
       pipesTestPrice: json['pipesTestPrice'] as String? ?? '',
       footerPhone: json['footerPhone'] as String? ?? defaultFooterPhone,
       footerAddress: json['footerAddress'] as String? ?? defaultFooterAddress,
+      language: json['language'] == 'en' ? 'en' : 'ar',
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
@@ -478,6 +513,7 @@ class PriceOffer extends Equatable {
     pipesTestPrice,
     footerPhone,
     footerAddress,
+    language,
     createdAt,
   ];
 }

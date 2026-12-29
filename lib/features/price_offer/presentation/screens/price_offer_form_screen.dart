@@ -223,6 +223,10 @@ class _PriceOfferFormViewState extends State<_PriceOfferFormView> {
           // description. Mirror state into the text fields. Manual typing
           // already matches the state, and setting controller text does
           // not fire onChanged, so this never loops or fights the cursor.
+          if (_offerNumberCtrl.text != offer.offerNumber &&
+              _offerNumberCtrl.text.isEmpty) {
+            _offerNumberCtrl.text = offer.offerNumber;
+          }
           if (_descriptionCtrl.text != offer.itemDescription) {
             _descriptionCtrl.text = offer.itemDescription;
           }
@@ -268,6 +272,26 @@ class _PriceOfferFormViewState extends State<_PriceOfferFormView> {
                 AppCard(
                   child: Column(
                     children: [
+                      Row(
+                        children: [
+                          const Text('لغة العرض:'),
+                          SizedBox(width: 10.w),
+                          ChoiceChip(
+                            label: const Text('عربي'),
+                            selected: offer.isArabic,
+                            onSelected: (_) =>
+                                cubit.updateOffer(language: 'ar'),
+                          ),
+                          SizedBox(width: 8.w),
+                          ChoiceChip(
+                            label: const Text('English'),
+                            selected: offer.isEnglish,
+                            onSelected: (_) =>
+                                cubit.updateOffer(language: 'en'),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 12.h),
                       Row(
                         children: [
                           Expanded(
