@@ -1,0 +1,62 @@
+name: Build iOS (unsigned IPA for Sideloadly)
+
+# Builds an unsigned iOS release on a macOS runner so the app can be
+# signed with a free Apple ID and installed on a real iPhone from a
+# Windows laptop using Sideloadly. See docs/ios-sideload.md.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/ios-unsigned-build
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS release (no code signing)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -r thehammer_docs-unsigned.ipa Payload
+          ls -lh thehammer_docs-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: thehammer_docs-unsigned.ipa
+          retention-days: 14
+
+      - name: Publish IPA to prerelease (direct download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view ios-unsigned-test >/dev/null 2>&1; then
+            gh release upload ios-unsigned-test thehammer_docs-unsigned.ipa --clobber
+          else
+            gh release create ios-unsigned-test thehammer_docs-unsigned.ipa \
+              --prerelease \
+              --title "iOS unsigned test build (Sideloadly)" \
+              --notes "Unsigned IPA built by GitHub Actions. Sign and install with Sideloadly on Windows using a free Apple ID. See docs/ios-sideload.md."
+          fi
