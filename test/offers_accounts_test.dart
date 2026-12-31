@@ -39,6 +39,35 @@ void main() {
     expect(decoded.totalPrice, 12300);
   });
 
+  test('due date optional: reminder only when due/overdue and unsettled', () {
+    final noDue = ClientInvoice(id: '1', clientName: 'أ', total: 100);
+    expect(noDue.dueDate, isNull);
+    expect(noDue.needsReminder, isFalse);
+    final today = DateTime.now();
+    final dueToday = ClientInvoice(
+      id: '2',
+      clientName: 'ب',
+      total: 100,
+      dueDate: today,
+    );
+    expect(dueToday.isDueToday, isTrue);
+    expect(dueToday.needsReminder, isTrue);
+    final overdue = dueToday.copyWith(
+      dueDate: today.subtract(const Duration(days: 2)),
+    );
+    expect(overdue.isOverdue, isTrue);
+    final cleared = overdue.copyWith(clearDueDate: true);
+    expect(cleared.dueDate, isNull);
+    final decoded = ClientInvoice.fromJson(
+      jsonDecode(jsonEncode(dueToday.toJson())) as Map<String, dynamic>,
+    );
+    expect(decoded.dueDate?.day, today.day);
+    final oldPayload = ClientInvoice.fromJson(
+      jsonDecode(jsonEncode(noDue.toJson())) as Map<String, dynamic>,
+    );
+    expect(oldPayload.dueDate, isNull);
+  });
+
   test('account: 10000 invoice, pay 1000, remaining 9000, history kept', () {
     var inv = ClientInvoice(id: 'a', clientName: 'عميل', total: 10000);
     expect(inv.remaining, 10000);

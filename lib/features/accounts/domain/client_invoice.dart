@@ -37,6 +37,7 @@ class ClientInvoice extends Equatable {
     required this.total,
     this.description = '',
     List<InvoicePayment>? payments,
+    this.dueDate,
     DateTime? createdAt,
   }) : payments = payments ?? const [],
        createdAt = createdAt ?? DateTime.now();
@@ -45,11 +46,27 @@ class ClientInvoice extends Equatable {
   final double total;
   final String description;
   final List<InvoicePayment> payments;
+
+  /// Optional payment due date; null means no reminder.
+  final DateTime? dueDate;
   final DateTime createdAt;
 
   double get paidTotal => payments.fold(0, (s, p) => s + p.amount);
   double get remaining => (total - paidTotal).clamp(0, double.infinity);
   bool get isSettled => remaining <= 0;
+
+  /// Whole days from today until [dueDate] (negative = overdue).
+  int? get daysUntilDue {
+    if (dueDate == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime(dueDate!.year, dueDate!.month, dueDate!.day);
+    return due.difference(today).inDays;
+  }
+
+  bool get isDueToday => !isSettled && daysUntilDue == 0;
+  bool get isOverdue => !isSettled && (daysUntilDue ?? 1) < 0;
+  bool get needsReminder => isDueToday || isOverdue;
   String get formattedTotal => AmountInWords.formatMoney(total);
   String get formattedPaid => AmountInWords.formatMoney(paidTotal);
   String get formattedRemaining => AmountInWords.formatMoney(remaining);
@@ -60,12 +77,17 @@ class ClientInvoice extends Equatable {
     return copyWith(payments: [...payments, payment]);
   }
 
-  ClientInvoice copyWith({List<InvoicePayment>? payments}) => ClientInvoice(
+  ClientInvoice copyWith({
+    List<InvoicePayment>? payments,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+  }) => ClientInvoice(
     id: id,
     clientName: clientName,
     total: total,
     description: description,
     payments: payments ?? this.payments,
+    dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
     createdAt: createdAt,
   );
 
@@ -75,6 +97,7 @@ class ClientInvoice extends Equatable {
     'total': total,
     'description': description,
     'payments': payments.map((p) => p.toJson()).toList(),
+    'dueDate': dueDate?.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
   };
   factory ClientInvoice.fromJson(Map<String, dynamic> j) => ClientInvoice(
@@ -86,6 +109,7 @@ class ClientInvoice extends Equatable {
         .whereType<Map<String, dynamic>>()
         .map(InvoicePayment.fromJson)
         .toList(),
+    dueDate: DateTime.tryParse(j['dueDate'] as String? ?? ''),
     createdAt:
         DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now(),
   );
@@ -96,6 +120,7 @@ class ClientInvoice extends Equatable {
     total,
     description,
     payments,
+    dueDate,
     createdAt,
   ];
 }

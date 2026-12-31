@@ -4,6 +4,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:thehammer_docs/app/router/app_router.dart';
 import 'package:thehammer_docs/app/theme/app_theme.dart';
 import 'package:thehammer_docs/core/constants/app_strings.dart';
+import 'package:thehammer_docs/core/di/injection_container.dart';
+import 'package:thehammer_docs/core/platform/browser_notification.dart';
+import 'package:thehammer_docs/features/accounts/data/accounts_repository.dart';
 import 'package:thehammer_docs/core/widgets/app_card.dart';
 import 'package:thehammer_docs/core/widgets/app_empty_state.dart';
 import 'package:thehammer_docs/core/widgets/app_section_header.dart';
@@ -23,6 +26,40 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedTab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkDueInvoices());
+  }
+
+  Future<void> _checkDueInvoices() async {
+    try {
+      final invoices = await sl<AccountsRepository>().loadAll();
+      final due = invoices.where((i) => i.needsReminder).toList();
+      if (due.isEmpty || !mounted) return;
+      final lines = due
+          .map(
+            (i) =>
+                '${i.clientName}: متبقي ${i.formattedRemaining} جنيه${i.isOverdue ? ' (معاد الدفع فات)' : ' (معاد الدفع النهاردة)'}',
+          )
+          .join('\n');
+      showBrowserNotification('تذكير بمعاد دفع فواتير الحسابات', lines);
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('🔔 تذكير بمعاد الدفع'),
+          content: Text(lines),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('تمام'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {

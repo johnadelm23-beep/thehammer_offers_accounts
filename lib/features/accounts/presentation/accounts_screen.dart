@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:thehammer_docs/app/router/app_router.dart';
 import 'package:thehammer_docs/app/theme/app_theme.dart';
 import 'package:thehammer_docs/core/di/injection_container.dart';
+import 'package:thehammer_docs/core/platform/browser_notification.dart';
 import 'package:thehammer_docs/core/utils/validators.dart';
 import 'package:thehammer_docs/core/widgets/app_card.dart';
 import 'package:thehammer_docs/core/widgets/app_empty_state.dart';
@@ -37,7 +39,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   Future<void> _load() async {
     List<ClientInvoice> list = [];
-    try { list = await _repo.loadAll(); } catch (_) {}
+    try {
+      list = await _repo.loadAll();
+    } catch (_) {}
     if (mounted)
       setState(() {
         _invoices = list;
@@ -49,44 +53,73 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final nameCtrl = TextEditingController();
     final totalCtrl = TextEditingController();
     final descCtrl = TextEditingController();
+    DateTime? dueDate;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('فاتورة عميل جديدة'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'اسم العميل'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('فاتورة عميل جديدة'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'اسم العميل'),
+              ),
+              TextField(
+                controller: totalCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'إجمالي الفاتورة (جنيه)',
+                ),
+              ),
+              TextField(
+                controller: descCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'البيان / وذلك نظير (اختياري)',
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.notifications_outlined),
+                title: Text(
+                  dueDate == null
+                      ? 'معاد الدفع (اختياري - للتذكير)'
+                      : 'معاد الدفع: ${_fmtDate(dueDate!)}',
+                ),
+                trailing: dueDate == null
+                    ? const Icon(Icons.calendar_month_outlined)
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () => setDialogState(() => dueDate = null),
+                      ),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: ctx,
+                    initialDate: dueDate ?? DateTime.now(),
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2100),
+                  );
+                  if (picked != null) {
+                    setDialogState(() => dueDate = picked);
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
             ),
-            TextField(
-              controller: totalCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'إجمالي الفاتورة (جنيه)',
-              ),
-            ),
-            TextField(
-              controller: descCtrl,
-              decoration: const InputDecoration(
-                labelText: 'البيان / وذلك نظير (اختياري)',
-              ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('حفظ الفاتورة'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('حفظ الفاتورة'),
-          ),
-        ],
       ),
     );
     if (ok != true) return;
@@ -105,6 +138,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         clientName: nameCtrl.text.trim(),
         total: total,
         description: descCtrl.text.trim(),
+        dueDate: dueDate,
       ),
     );
     await _load();
@@ -146,6 +180,27 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     ),
                   ),
                 ),
+                if (kIsWeb) ...[
+                  SizedBox(height: 10.h),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final granted =
+                          await requestBrowserNotificationPermission();
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            granted
+                                ? 'تمام، إشعارات المتصفح مفعلة وهتجيلك تنبيهات معاد الدفع'
+                                : 'المتصفح رفض الإشعارات، التذكير هيظهر جوه التطبيق بس',
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: const Text('تفعيل إشعارات معاد الدفع في المتصفح'),
+                  ),
+                ],
                 SizedBox(height: 14.h),
                 if (_invoices.isEmpty)
                   const AppCard(
@@ -194,6 +249,23 @@ class _AccountsScreenState extends State<AccountsScreen> {
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: AppTheme.textSecondary),
                             ),
+                            if (inv.dueDate != null && !inv.isSettled)
+                              Padding(
+                                padding: EdgeInsets.only(top: 4.h),
+                                child: Text(
+                                  inv.isOverdue
+                                      ? '⚠ معاد الدفع فات من ${-(inv.daysUntilDue ?? 0)} يوم (${_fmtDate(inv.dueDate!)})'
+                                      : inv.isDueToday
+                                      ? '🔔 معاد الدفع النهاردة (${_fmtDate(inv.dueDate!)})'
+                                      : 'معاد الدفع: ${_fmtDate(inv.dueDate!)} (بعد ${inv.daysUntilDue} يوم)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: inv.needsReminder
+                                        ? Colors.red
+                                        : AppTheme.textSecondary,
+                                  ),
+                                ),
+                              ),
                             if (inv.description.isNotEmpty)
                               Text(
                                 inv.description,
@@ -225,6 +297,25 @@ class _InvoiceDetailsScreenState extends State<_InvoiceDetailsScreen> {
   void initState() {
     super.initState();
     _invoice = widget.invoice;
+  }
+
+  Future<void> _setDueDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _invoice.dueDate ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null) return;
+    final updated = _invoice.copyWith(dueDate: picked);
+    await widget.repo.save(updated);
+    if (mounted) setState(() => _invoice = updated);
+  }
+
+  Future<void> _clearDueDate() async {
+    final updated = _invoice.copyWith(clearDueDate: true);
+    await widget.repo.save(updated);
+    if (mounted) setState(() => _invoice = updated);
   }
 
   Future<void> _addPayment() async {
@@ -333,6 +424,39 @@ class _InvoiceDetailsScreenState extends State<_InvoiceDetailsScreen> {
                 ),
                 if (_invoice.description.isNotEmpty)
                   Text('البيان: ${_invoice.description}'),
+                SizedBox(height: 8.h),
+                Row(
+                  children: [
+                    const Icon(Icons.notifications_outlined, size: 20),
+                    SizedBox(width: 6.w),
+                    Expanded(
+                      child: Text(
+                        _invoice.dueDate == null
+                            ? 'معاد الدفع: مش متحدد'
+                            : 'معاد الدفع: ${_fmtDate(_invoice.dueDate!)}${_invoice.isOverdue
+                                  ? ' (فات)'
+                                  : _invoice.isDueToday
+                                  ? ' (النهاردة)'
+                                  : ''}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: _invoice.needsReminder ? Colors.red : null,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _setDueDate,
+                      child: Text(
+                        _invoice.dueDate == null ? 'تحديد معاد' : 'تغيير',
+                      ),
+                    ),
+                    if (_invoice.dueDate != null)
+                      TextButton(
+                        onPressed: _clearDueDate,
+                        child: const Text('إلغاء المعاد'),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
