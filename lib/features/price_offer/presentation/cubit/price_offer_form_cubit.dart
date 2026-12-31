@@ -119,6 +119,7 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
     String? unitPrice,
     String? capacityTestPrice,
     String? pipesTestPrice,
+    String? faucetTestPrice,
     String? language,
   }) {
     String? spec(String? value) =>
@@ -153,6 +154,9 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
           : null,
       pipesTestPrice: pipesTestPrice != null
           ? AppValidators.normalizeDigits(pipesTestPrice)
+          : null,
+      faucetTestPrice: faucetTestPrice != null
+          ? AppValidators.normalizeDigits(faucetTestPrice)
           : null,
       language: language,
     );
@@ -192,7 +196,10 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
         subjectSpecsChanged = true;
       }
     }
-    if ((specsChanged || subjectSpecsChanged || brandChanged || languageChanged) &&
+    if ((specsChanged ||
+            subjectSpecsChanged ||
+            brandChanged ||
+            languageChanged) &&
         _specsAreValid(offer) &&
         offer.brand.trim().isNotEmpty &&
         offer.countryOfOrigin.trim().isNotEmpty) {
@@ -217,8 +224,7 @@ class PriceOfferFormCubit extends Cubit<PriceOfferFormState> {
           countryOfOriginArabic: offer.countryOfOriginArabic,
           language: offer.language,
         ),
-        subject: languageChanged &&
-                PriceOffer.isGeneratedSubject(offer.subject)
+        subject: languageChanged && PriceOffer.isGeneratedSubject(offer.subject)
             ? PriceOffer.generatedSubject(
                 capacityGpm: offer.capacityGpm,
                 pressureBar: offer.pressureBar,

@@ -33,6 +33,7 @@ class PriceOffer extends Equatable {
     this.unitPrice = '',
     this.capacityTestPrice = '',
     this.pipesTestPrice = '',
+    this.faucetTestPrice = '',
     this.footerPhone = defaultFooterPhone,
     this.footerAddress = defaultFooterAddress,
     this.language = defaultLanguage,
@@ -137,12 +138,11 @@ class PriceOffer extends Equatable {
     required String capacityGpm,
     required String pressureBar,
     String language = defaultLanguage,
-  }) =>
-      language == 'en'
-          ? 'SUPPLY FIRE FIGHTING PUMP SET ${formatSpecValue(capacityGpm)} GPM @ '
-              '${formatSpecValue(pressureBar)} BAR'
-          : 'توريد مجموعة طلمبات إطفاء حريق ${formatSpecValue(capacityGpm)} '
-              'جالون/دقيقة عند ضغط ${formatSpecValue(pressureBar)} بار';
+  }) => language == 'en'
+      ? 'SUPPLY FIRE FIGHTING PUMP SET ${formatSpecValue(capacityGpm)} GPM @ '
+            '${formatSpecValue(pressureBar)} BAR'
+      : 'توريد مجموعة طلمبات إطفاء حريق ${formatSpecValue(capacityGpm)} '
+            'جالون/دقيقة عند ضغط ${formatSpecValue(pressureBar)} بار';
 
   static final RegExp _generatedSubjectPattern = RegExp(
     r'^(SUPPLY FIRE FIGHTING PUMP SET \S+ GPM @ \S+ BAR|'
@@ -293,6 +293,7 @@ class PriceOffer extends Equatable {
   final String unitPrice;
   final String capacityTestPrice;
   final String pipesTestPrice;
+  final String faucetTestPrice;
   final String footerPhone;
   final String footerAddress;
 
@@ -318,11 +319,15 @@ class PriceOffer extends Equatable {
       0;
   double get capacityTestPriceValue => _money(capacityTestPrice);
   double get pipesTestPriceValue => _money(pipesTestPrice);
-  double get testsTotal => capacityTestPriceValue + pipesTestPriceValue;
+  double get faucetTestPriceValue => _money(faucetTestPrice);
+  double get testsTotal =>
+      capacityTestPriceValue + pipesTestPriceValue + faucetTestPriceValue;
   String get formattedCapacityTestPrice =>
       AmountInWords.formatMoney(capacityTestPriceValue);
   String get formattedPipesTestPrice =>
       AmountInWords.formatMoney(pipesTestPriceValue);
+  String get formattedFaucetTestPrice =>
+      AmountInWords.formatMoney(faucetTestPriceValue);
 
   /// Group total: qty x unit price + capacity test + pipes test prices.
   double get totalPrice => qtyValue * unitPriceValue + testsTotal;
@@ -362,6 +367,7 @@ class PriceOffer extends Equatable {
     String? unitPrice,
     String? capacityTestPrice,
     String? pipesTestPrice,
+    String? faucetTestPrice,
     String? footerPhone,
     String? footerAddress,
     String? language,
@@ -394,6 +400,7 @@ class PriceOffer extends Equatable {
       unitPrice: unitPrice ?? this.unitPrice,
       capacityTestPrice: capacityTestPrice ?? this.capacityTestPrice,
       pipesTestPrice: pipesTestPrice ?? this.pipesTestPrice,
+      faucetTestPrice: faucetTestPrice ?? this.faucetTestPrice,
       footerPhone: footerPhone ?? this.footerPhone,
       footerAddress: footerAddress ?? this.footerAddress,
       language: language ?? this.language,
@@ -427,6 +434,7 @@ class PriceOffer extends Equatable {
     'unitPrice': unitPrice,
     'capacityTestPrice': capacityTestPrice,
     'pipesTestPrice': pipesTestPrice,
+    'faucetTestPrice': faucetTestPrice,
     'footerPhone': footerPhone,
     'footerAddress': footerAddress,
     'language': language,
@@ -475,6 +483,7 @@ class PriceOffer extends Equatable {
       unitPrice: json['unitPrice'] as String? ?? '',
       capacityTestPrice: json['capacityTestPrice'] as String? ?? '',
       pipesTestPrice: json['pipesTestPrice'] as String? ?? '',
+      faucetTestPrice: json['faucetTestPrice'] as String? ?? '',
       footerPhone: json['footerPhone'] as String? ?? defaultFooterPhone,
       footerAddress: json['footerAddress'] as String? ?? defaultFooterAddress,
       language: json['language'] == 'en' ? 'en' : 'ar',
@@ -511,6 +520,7 @@ class PriceOffer extends Equatable {
     unitPrice,
     capacityTestPrice,
     pipesTestPrice,
+    faucetTestPrice,
     footerPhone,
     footerAddress,
     language,

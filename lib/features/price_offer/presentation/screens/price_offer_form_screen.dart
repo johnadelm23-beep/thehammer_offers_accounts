@@ -82,6 +82,7 @@ class _PriceOfferFormViewState extends State<_PriceOfferFormView> {
   final _unitPriceCtrl = TextEditingController();
   final _capacityTestPriceCtrl = TextEditingController();
   final _pipesTestPriceCtrl = TextEditingController();
+  final _faucetTestPriceCtrl = TextEditingController();
   bool _seeded = false;
   DocumentSuggestions _suggestions = DocumentSuggestions.empty;
 
@@ -131,6 +132,7 @@ class _PriceOfferFormViewState extends State<_PriceOfferFormView> {
       _unitPriceCtrl,
       _capacityTestPriceCtrl,
       _pipesTestPriceCtrl,
+      _faucetTestPriceCtrl,
     ]) {
       c.dispose();
     }
@@ -162,6 +164,7 @@ class _PriceOfferFormViewState extends State<_PriceOfferFormView> {
     _unitPriceCtrl.text = o.unitPrice;
     _capacityTestPriceCtrl.text = o.capacityTestPrice;
     _pipesTestPriceCtrl.text = o.pipesTestPrice;
+    _faucetTestPriceCtrl.text = o.faucetTestPrice;
     _seeded = true;
   }
 
@@ -684,7 +687,7 @@ class _PriceOfferFormViewState extends State<_PriceOfferFormView> {
                           Expanded(
                             child: _field(
                               controller: _capacityTestPriceCtrl,
-                              label: 'سعر اختبار قدرات',
+                              label: 'سعر اختبار الطلمبات',
                               hint: 'اختياري - بيضاف للإجمالي',
                               icon: Icons.fact_check_outlined,
                               keyboardType:
@@ -694,7 +697,7 @@ class _PriceOfferFormViewState extends State<_PriceOfferFormView> {
                               validator: (v) =>
                                   AppValidators.optionalPositiveNumber(
                                     (v ?? '').replaceAll(',', ''),
-                                    fieldLabel: 'سعر اختبار قدرات',
+                                    fieldLabel: 'سعر اختبار الطلمبات',
                                     allowZero: true,
                                   ),
                               onChanged: (v) =>
@@ -723,6 +726,22 @@ class _PriceOfferFormViewState extends State<_PriceOfferFormView> {
                             ),
                           ),
                         ],
+                      ),
+                      SizedBox(height: 12.h),
+                      _field(
+                        controller: _faucetTestPriceCtrl,
+                        label: 'سعر اختبار الحنفية',
+                        hint: 'اختياري - بيضاف للإجمالي',
+                        icon: Icons.water_drop_outlined,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        validator: (v) => AppValidators.optionalPositiveNumber(
+                          (v ?? '').replaceAll(',', ''),
+                          fieldLabel: 'سعر اختبار الحنفية',
+                          allowZero: true,
+                        ),
+                        onChanged: (v) => cubit.updateOffer(faucetTestPrice: v),
                       ),
                       SizedBox(height: 14.h),
                       Container(

@@ -310,7 +310,9 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
             ),
             pw.Padding(
               padding: const pw.EdgeInsets.all(4),
-              child: centered(!en && offer.unit.trim() == 'Set' ? 'طقم' : offer.unit.trim()),
+              child: centered(
+                !en && offer.unit.trim() == 'Set' ? 'طقم' : offer.unit.trim(),
+              ),
             ),
             pw.Padding(
               padding: const pw.EdgeInsets.all(4),
@@ -336,7 +338,7 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
               pw.Padding(
                 padding: const pw.EdgeInsets.all(5),
                 child: PdfHelpers.buildBidiText(
-                  en ? 'Capacity test price' : 'سعر اختبار قدرات',
+                  en ? 'Pumps test price' : 'سعر اختبار الطلمبات',
                   style: style(size: 9.5),
                   textAlign: en ? pw.TextAlign.left : pw.TextAlign.right,
                   forceRtlBase: !en,
@@ -373,6 +375,33 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
               pw.Padding(
                 padding: const pw.EdgeInsets.all(4),
                 child: centered(offer.formattedPipesTestPrice),
+              ),
+            ],
+          ),
+        if (offer.faucetTestPriceValue > 0)
+          pw.TableRow(
+            children: [
+              pw.Padding(
+                padding: const pw.EdgeInsets.all(4),
+                child: centered(
+                  '${2 + (offer.capacityTestPriceValue > 0 ? 1 : 0) + (offer.pipesTestPriceValue > 0 ? 1 : 0)}',
+                ),
+              ),
+              pw.Padding(
+                padding: const pw.EdgeInsets.all(5),
+                child: PdfHelpers.buildBidiText(
+                  en ? 'Faucet test price' : 'سعر اختبار الحنفية',
+                  style: style(size: 9.5),
+                  textAlign: en ? pw.TextAlign.left : pw.TextAlign.right,
+                  forceRtlBase: !en,
+                ),
+              ),
+              pw.SizedBox(),
+              pw.SizedBox(),
+              pw.SizedBox(),
+              pw.Padding(
+                padding: const pw.EdgeInsets.all(4),
+                child: centered(offer.formattedFaucetTestPrice),
               ),
             ],
           ),
@@ -543,7 +572,9 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
                     pw.Expanded(
                       child: pw.Center(
                         child: PdfHelpers.buildBidiText(
-                          en ? 'Date: ${offer.date.trim()}' : 'التاريخ: ${offer.date.trim()}',
+                          en
+                              ? 'Date: ${offer.date.trim()}'
+                              : 'التاريخ: ${offer.date.trim()}',
                           style: style(size: 11),
                           textAlign: pw.TextAlign.center,
                         ),
@@ -582,7 +613,9 @@ class PriceOfferPdfGenerator implements DocumentGenerator<PriceOffer> {
                       ),
                     ),
                     child: PdfHelpers.buildBidiText(
-                      en ? 'Price Offer No. ${offer.offerNumber.trim()}' : 'عرض سعر رقم ${offer.offerNumber.trim()}',
+                      en
+                          ? 'Price Offer No. ${offer.offerNumber.trim()}'
+                          : 'عرض سعر رقم ${offer.offerNumber.trim()}',
                       style: style(size: 11.5),
                       textAlign: pw.TextAlign.center,
                     ),

@@ -18,23 +18,25 @@ void main() {
     expect(PriceOffer.defaultFooterPhone, contains('01212597432'));
   });
 
-  test('capacity + pipes test prices added into group total', () {
+  test('pumps + pipes + faucet test prices added into group total', () {
     final offer = PriceOffer(
       id: '1',
       qty: '1',
       unitPrice: '10000',
       capacityTestPrice: '1500',
       pipesTestPrice: '500',
+      faucetTestPrice: '300',
     );
-    expect(offer.testsTotal, 2000);
-    expect(offer.totalPrice, 12000);
-    expect(offer.subtotal, 12000);
+    expect(offer.testsTotal, 2300);
+    expect(offer.totalPrice, 12300);
+    expect(offer.subtotal, 12300);
     final decoded = PriceOffer.fromJson(
       jsonDecode(jsonEncode(offer.toJson())) as Map<String, dynamic>,
     );
     expect(decoded.capacityTestPrice, '1500');
     expect(decoded.pipesTestPrice, '500');
-    expect(decoded.totalPrice, 12000);
+    expect(decoded.faucetTestPrice, '300');
+    expect(decoded.totalPrice, 12300);
   });
 
   test('account: 10000 invoice, pay 1000, remaining 9000, history kept', () {
